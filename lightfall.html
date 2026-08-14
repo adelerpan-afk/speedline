@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lightfall - OGL dengan importmap</title>
+
+    <style>
+        /* ===== RESET & BASE ===== */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background: #0a0a12;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            color: #e0e0f0;
+        }
+
+        /* ===== WRAPPER ===== */
+        .app-wrapper {
+            display: flex;
+            flex-direction: row;
+            gap: 20px;
+            max-width: 1440px;
+            width: 100%;
+            align-items: flex-start;
+        }
+
+        /* ===== CANVAS AREA (16:9) ===== */
+        .canvas-container {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* ===== CONTROL PANEL ===== */
+        .panel {
+            flex: 0 0 340px;
+            max-width: 340px;
+            background: rgba(18, 18, 30, 0.92);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+            padding: 0 0 16px 0;
+            max-height: calc(100vh - 40px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: flex 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
+        }
+        .panel.collapsed {
+            flex: 0 0 48px;
+            max-width: 48px;
+            overflow: hidden;
+        }
+        .panel.collapsed .panel-body {
+            display: none;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            flex-shrink: 0;
+            cursor: pointer;
+            user-select: none;
+        }
+        .panel-header h2 {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            color: #c8c8f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-header h2 span {
+            font-weight: 400;
+            font-size: 12px;
+            color: #8888aa;
+        }
+        .panel-toggle {
+            background: none;
+            border: none;
+            color: #8888aa;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px 6px;
+            transition: transform 0.3s ease;
+            line-height: 1;
+        }
+        .panel.collapsed .panel-toggle {
+            transform: rotate(180deg);
+        }
+
+        .panel-body {
+            padding: 14px 18px 6px 18px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .panel-body::-webkit-scrollbar {
+            width: 4px;
+        }
+        .panel-body::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .panel-body::-webkit-scrollbar-thumb {
+            background: #444466;
+            border-radius: 4px;
+        }
+
+        /* ===== SECTIONS ===== */
+        .section {
+            margin-bottom: 18px;
+        }
+        .section-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #6666aa;
+            font-weight: 600;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding-bottom: 6px;
+        }
+
+        /* ===== FORM ROWS ===== */
+        .row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .row label {
+            font-size: 12px;
+            color: #b0b0d0;
+            min-width: 62px;
+            flex-shrink: 0;
+            font-weight: 400;
+        }
+        .row .value {
+            font-size: 12px;
+            color: #8888bb;
+            min-width: 32px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .row input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            height: 4px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #3a3a5a, #6a6aaa);
+            outline: none;
+            cursor: pointer;
+            min-width: 0;
+        }
+        .row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #7a7aca;
+            border: 2px solid #2a2a4a;
+            cursor: pointer;
+            transition: 0.15s;
+            box-shadow: 0 0 10px rgba(100, 100, 220, 0.3);
+        }
+        .row input[type="range"]::-webkit-slider-thumb:hover {
+            background: #9a9afa;
+            transform: scale(1.1);
+        }
+        .row input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #7a7aca;
+            border: 2px solid #2a2a4a;
+            cursor: pointer;
+        }
+
+        .row input[type="color"] {
+            width: 30px;
+            height: 30px;
+            padding: 2px;
+            border: 2px solid #3a3a5a;
+            border-radius: 6px;
+            background: transparent;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .row input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        .row input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 4px;
+        }
+
+        .btn {
+            background: rgba(60, 60, 120, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #c8c8f0;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-weight: 500;
+            white-space: nowrap;
+            flex-shrink: 0;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .btn:hover {
+            background: rgba(80, 80, 180, 0.5);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+        .btn-primary {
+            background: rgba(80, 80, 200, 0.5);
+            border-color: rgba(120, 120, 255, 0.25);
+        }
+        .btn-primary:hover {
+            background: rgba(100, 100, 230, 0.6);
+        }
+        .btn-danger {
+            background: rgba(200, 60, 60, 0.3);
+            border-color: rgba(255, 80, 80, 0.2);
+        }
+        .btn-danger:hover {
+            background: rgba(220, 70, 70, 0.4);
+        }
+        .btn-success {
+            background: rgba(60, 200, 100, 0.25);
+            border-color: rgba(80, 220, 120, 0.2);
+        }
+        .btn-success:hover {
+            background: rgba(80, 220, 120, 0.35);
+        }
+        .btn-sm {
+            font-size: 10px;
+            padding: 2px 10px;
+            height: 24px;
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .color-row .color-pickers {
+            display: flex;
+            gap: 4px;
+            flex: 1;
+            min-width: 0;
+        }
+        .color-row .color-pickers input[type="color"] {
+            width: 28px;
+            height: 28px;
+            padding: 1px;
+            border: 2px solid #3a3a5a;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+        .color-row .btn {
+            font-size: 10px;
+            padding: 2px 10px;
+            height: 24px;
+        }
+
+        /* ===== TOGGLE SWITCH ===== */
+        .toggle-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+        .toggle-wrap span {
+            font-size: 12px;
+            color: #8888bb;
+        }
+        .toggle {
+            position: relative;
+            width: 38px;
+            height: 20px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .toggle input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle .slider {
+            position: absolute;
+            inset: 0;
+            background: #3a3a5a;
+            border-radius: 20px;
+            transition: 0.3s;
+        }
+        .toggle .slider::before {
+            content: '';
+            position: absolute;
+            height: 14px;
+            width: 14px;
+            left: 3px;
+            bottom: 3px;
+            background: #8888aa;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+        .toggle input:checked+.slider {
+            background: #6a6ad0;
+        }
+        .toggle input:checked+.slider::before {
+            transform: translateX(18px);
+            background: #fff;
+        }
+
+        /* ===== EXPORT SECTION ===== */
+        .export-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 4px;
+        }
+        .export-row .field {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: #8888bb;
+        }
+        .export-row .field input[type="number"] {
+            width: 50px;
+            padding: 3px 4px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            color: #e0e0f0;
+            font-size: 11px;
+            text-align: center;
+        }
+        .export-row .field input[type="number"]:focus {
+            outline: none;
+            border-color: #6a6ad0;
+        }
+        .export-row .btn {
+            font-size: 10px;
+            padding: 3px 12px;
+            height: 26px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 4px;
+            background: #2a2a4a;
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+            display: none;
+        }
+        .progress-bar.active {
+            display: block;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #6a6ad0, #aa6ad0);
+            border-radius: 4px;
+            transition: width 0.2s ease;
+        }
+        .progress-label {
+            font-size: 10px;
+            color: #8888bb;
+            margin-top: 4px;
+            display: none;
+        }
+        .progress-label.active {
+            display: block;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 820px) {
+            .app-wrapper {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .panel {
+                flex: unset;
+                max-width: unset;
+                width: 100%;
+                max-height: 420px;
+            }
+            .panel.collapsed {
+                flex: unset;
+                max-width: unset;
+                width: 100%;
+                max-height: 48px;
+            }
+            .panel-body {
+                max-height: 340px;
+            }
+            .canvas-container {
+                aspect-ratio: 16 / 9;
+                width: 100%;
+            }
+        }
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            .panel {
+                max-height: 380px;
+            }
+            .panel-body {
+                padding: 10px 12px 4px 12px;
+                max-height: 300px;
+            }
+            .row label {
+                min-width: 48px;
+                font-size: 11px;
+            }
+            .row input[type="range"] {
+                min-width: 40px;
+            }
+            .color-row .color-pickers input[type="color"] {
+                width: 22px;
+                height: 22px;
+            }
+            .export-row .field input[type="number"] {
+                width: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-wrapper">
+        <!-- CANVAS 16:9 -->
+        <div class="canvas-container" id="canvasContainer">
+            <canvas id="glCanvas"></canvas>
+        </div>
+
+        <!-- CONTROL PANEL -->
+        <div class="panel" id="panel">
+            <div class="panel-header" id="panelHeader">
+                <h2>⚡ Lightfall <span>controls</span></h2>
+                <button class="panel-toggle" id="panelToggle" aria-label="Toggle panel">▾</button>
+            </div>
+            <div class="panel-body" id="panelBody">
+
+                <!-- ===== BASIC ===== -->
+                <div class="section">
+                    <div class="section-title">Basic</div>
+
+                    <!-- Colors -->
+                    <div class="row color-row">
+                        <label>Colors</label>
+                        <div class="color-pickers" id="colorPickers">
+                            <input type="color" id="c0" value="#A6C8FF" />
+                            <input type="color" id="c1" value="#5227FF" />
+                            <input type="color" id="c2" value="#FF9FFC" />
+                        </div>
+                        <button class="btn btn-sm" id="randomColors">🎲</button>
+                    </div>
+
+                    <!-- Background -->
+                    <div class="row">
+                        <label>Bg Color</label>
+                        <input type="color" id="bgColor" value="#0A29FF" />
+                        <span class="value" id="bgColorVal">#0A29FF</span>
+                    </div>
+
+                    <!-- Speed -->
+                    <div class="row">
+                        <label>Speed</label>
+                        <input type="range" id="speed" min="0.05" max="2.0" step="0.05" value="0.5" />
+                        <span class="value" id="speedVal">0.50</span>
+                    </div>
+
+                    <!-- Streak Count -->
+                    <div class="row">
+                        <label>Streaks</label>
+                        <input type="range" id="streakCount" min="1" max="16" step="1" value="2" />
+                        <span class="value" id="streakCountVal">2</span>
+                    </div>
+
+                    <!-- Streak Width -->
+                    <div class="row">
+                        <label>Width</label>
+                        <input type="range" id="streakWidth" min="0.1" max="3.0" step="0.05" value="1.0" />
+                        <span class="value" id="streakWidthVal">1.00</span>
+                    </div>
+
+                    <!-- Streak Length -->
+                    <div class="row">
+                        <label>Length</label>
+                        <input type="range" id="streakLength" min="0.05" max="3.0" step="0.05" value="1.0" />
+                        <span class="value" id="streakLengthVal">1.00</span>
+                    </div>
+
+                    <!-- Density -->
+                    <div class="row">
+                        <label>Density</label>
+                        <input type="range" id="density" min="0.05" max="2.0" step="0.05" value="0.6" />
+                        <span class="value" id="densityVal">0.60</span>
+                    </div>
+
+                    <!-- Zoom -->
+                    <div class="row">
+                        <label>Zoom</label>
+                        <input type="range" id="zoom" min="0.5" max="8.0" step="0.1" value="3.0" />
+                        <span class="value" id="zoomVal">3.0</span>
+                    </div>
+                </div>
+
+                <!-- ===== ADVANCED ===== -->
+                <div class="section">
+                    <div class="section-title">Advanced</div>
+
+                    <!-- Glow -->
+                    <div class="row">
+                        <label>Glow</label>
+                        <input type="range" id="glow" min="0.1" max="3.0" step="0.05" value="1.0" />
+                        <span class="value" id="glowVal">1.00</span>
+                    </div>
+
+                    <!-- Twinkle -->
+                    <div class="row">
+                        <label>Twinkle</label>
+                        <input type="range" id="twinkle" min="0.0" max="2.0" step="0.05" value="1.0" />
+                        <span class="value" id="twinkleVal">1.00</span>
+                    </div>
+
+                    <!-- Bg Glow -->
+                    <div class="row">
+                        <label>Bg Glow</label>
+                        <input type="range" id="bgGlow" min="0.0" max="2.0" step="0.05" value="0.5" />
+                        <span class="value" id="bgGlowVal">0.50</span>
+                    </div>
+
+                    <!-- Opacity -->
+                    <div class="row">
+                        <label>Opacity</label>
+                        <input type="range" id="opacity" min="0.1" max="1.0" step="0.05" value="1.0" />
+                        <span class="value" id="opacityVal">1.00</span>
+                    </div>
+
+                    <!-- Mouse Interaction -->
+                    <div class="row">
+                        <label>Mouse</label>
+                        <div class="toggle-wrap">
+                            <label class="toggle">
+                                <input type="checkbox" id="mouseEnabled" checked />
+                                <span class="slider"></span>
+                            </label>
+                            <span id="mouseLabel">On</span>
+                        </div>
+                    </div>
+
+                    <!-- Mouse Strength -->
+                    <div class="row">
+                        <label>M.Strength</label>
+                        <input type="range" id="mouseStrength" min="0.0" max="2.0" step="0.05" value="0.5" />
+                        <span class="value" id="mouseStrengthVal">0.50</span>
+                    </div>
+
+                    <!-- Mouse Radius -->
+                    <div class="row">
+                        <label>M.Radius</label>
+                        <input type="range" id="mouseRadius" min="0.1" max="4.0" step="0.05" value="1.0" />
+                        <span class="value" id="mouseRadiusVal">1.00</span>
+                    </div>
+
+                    <!-- Mouse Dampening -->
+                    <div class="row">
+                        <label>M.Damping</label>
+                        <input type="range" id="mouseDampening" min="0.0" max="0.8" step="0.01" value="0.15" />
+                        <span class="value" id="mouseDampeningVal">0.15</span>
+                    </div>
+                </div>
+
+                <!-- ===== EXPORT ===== -->
+                <div class="section">
+                    <div class="section-title">Export</div>
+                    <div class="export-row">
+                        <button class="btn btn-primary" id="exportFrame">📷 Frame PNG</button>
+                        <button class="btn btn-success" id="export4K">🎬 Export 4K</button>
+                    </div>
+                    <div class="export-row" style="margin-top:6px;">
+                        <div class="field">
+                            <label>Durasi</label>
+                            <input type="number" id="exportDuration" value="5" min="1" max="60" step="0.5" />
+                            <span>s</span>
+                        </div>
+                        <div class="field">
+                            <label>FPS</label>
+                            <input type="number" id="exportFps" value="30" min="1" max="120" step="1" />
+                        </div>
+                        <button class="btn btn-sm btn-danger" id="exportCancel" style="display:none;">✕ Batal</button>
+                    </div>
+                    <div class="progress-bar" id="progressBar">
+                        <div class="fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-label" id="progressLabel">0%</div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== IMPORTS ===== -->
+    <script type="importmap">
+        {
+            "imports": {
+                "ogl": "https://esm.sh/ogl@0.0.80"
+            }
+        }
+    </script>
+
+    <script type="module">
+        // ============================================================
+        //  IMPORTS (OGL via esm.sh)
+        // ============================================================
+        import { Renderer, Program, Mesh, Triangle } from 'ogl';
+
+        // ============================================================
+        //  DOM REFS
+        // ============================================================
+        const container = document.getElementById('canvasContainer');
+        const canvas = document.getElementById('glCanvas');
+
+        const $ = id => document.getElementById(id);
+        const getVal = id => parseFloat($(id).value);
+        const getInt = id => parseInt($(id).value, 10);
+        const getBool = id => $(id).checked;
+
+        // ============================================================
+        //  SHADERS
+        // ============================================================
+        const MAX_COLORS = 8;
+
+        const vertex = `
+          attribute vec2 position;
+          attribute vec2 uv;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 0.0, 1.0);
+          }
+        `;
+
+        const fragment = `
+          precision highp float;
+
+          uniform vec3  iResolution;
+          uniform vec2  iMouse;
+          uniform float iTime;
+
+          uniform vec3  uColor0;
+          uniform vec3  uColor1;
+          uniform vec3  uColor2;
+          uniform vec3  uColor3;
+          uniform vec3  uColor4;
+          uniform vec3  uColor5;
+          uniform vec3  uColor6;
+          uniform vec3  uColor7;
+          uniform int   uColorCount;
+
+          uniform vec3  uBgColor;
+          uniform vec3  uMouseColor;
+          uniform float uSpeed;
+          uniform int   uStreakCount;
+          uniform float uStreakWidth;
+          uniform float uStreakLength;
+          uniform float uGlow;
+          uniform float uDensity;
+          uniform float uTwinkle;
+          uniform float uZoom;
+          uniform float uBgGlow;
+          uniform float uOpacity;
+          uniform float uMouseEnabled;
+          uniform float uMouseStrength;
+          uniform float uMouseRadius;
+
+          varying vec2 vUv;
+
+          vec3 palette(float h) {
+            int count = uColorCount;
+            if (count < 1) count = 1;
+            int idx = int(floor(clamp(h, 0.0, 0.999999) * float(count)));
+            if (idx <= 0) return uColor0;
+            if (idx == 1) return uColor1;
+            if (idx == 2) return uColor2;
+            if (idx == 3) return uColor3;
+            if (idx == 4) return uColor4;
+            if (idx == 5) return uColor5;
+            if (idx == 6) return uColor6;
+            return uColor7;
+          }
+
+          vec3 tanhv(vec3 x) {
+            vec3 e = exp(-2.0 * x);
+            return (1.0 - e) / (1.0 + e);
+          }
+
+          vec2 sceneC(vec2 frag, vec2 r) {
+            vec2 P = (frag + frag - r) / r.x;
+            float z = 0.0;
+            float d = 1e3;
+            vec4 O = vec4(0.0);
+            for (int k = 0; k < 39; k++) {
+              if (d <= 1e-4) break;
+              O = z * normalize(vec4(P, uZoom, 0.0)) - vec4(0.0, 4.0, 1.0, 0.0) / 4.5;
+              d = 1.0 - sqrt(length(O * O));
+              z += d;
+            }
+            return vec2(O.x, atan(O.z, O.y));
+          }
+
+          void mainImage(out vec4 o, vec2 C) {
+            vec2 r = iResolution.xy;
+            vec2 uv0 = (C + C - r) / r.x;
+            float T = 0.1 * iTime * uSpeed + 9.0;
+            float angRings = max(1.0, floor(6.28318530718 * max(uDensity, 0.05) + 0.5));
+            vec2 Y = vec2(5e-3, 6.28318530718 / angRings);
+
+            vec2 c0 = sceneC(C, r);
+            vec2 cdx = sceneC(C + vec2(1.0, 0.0), r);
+            vec2 cdy = sceneC(C + vec2(0.0, 1.0), r);
+            vec2 dCx = cdx - c0;
+            vec2 dCy = cdy - c0;
+            dCx.y -= 6.28318530718 * floor(dCx.y / 6.28318530718 + 0.5);
+            dCy.y -= 6.28318530718 * floor(dCy.y / 6.28318530718 + 0.5);
+            vec2 fw = abs(dCx) + abs(dCy);
+            C = c0;
+
+            vec2 P = vec2(2.0, 1.0) * uv0 - (r / r.x) * vec2(0.0, 1.0);
+            vec4 O = vec4(uBgColor * 90.0 * uBgGlow / (1e3 * dot(P, P) + 6.0), 0.0);
+
+            float mGlow = 0.0;
+            if (uMouseEnabled > 0.5) {
+              vec2 mN = (iMouse + iMouse - r) / r.x;
+              float md = length(uv0 - mN);
+              mGlow = exp(-md * md / max(uMouseRadius * uMouseRadius, 1e-4)) * uMouseStrength;
+              O.rgb += uMouseColor * mGlow * 0.25;
+            }
+
+            float zr = 5e-4 * uStreakWidth;
+            vec2 rr = vec2(max(length(fw), 1e-5));
+            float tail = 19.0 / max(uStreakLength, 0.05);
+
+            for (int m = 0; m < 16; m++) {
+              if (m >= uStreakCount) break;
+              float jf = float(m) + 1.0;
+              float ic = fract(sin(dot(vec2(jf, floor(C.x / Y.x + 0.5)), vec2(7.0, 11.0)) * 73.0));
+              vec2 Pp = C - (T + T * ic) * vec2(0.0, 1.0);
+              Pp -= floor(Pp / Y + 0.5) * Y;
+              float h = fract(8663.0 * ic);
+              vec3 col = palette(h);
+              float weight = mix(1.5, 1.0 + sin(T + 7.0 * h + 4.0), uTwinkle);
+              weight *= (1.0 + mGlow * 2.0);
+              vec2 inner = vec2(length(max(Pp, vec2(-1.0, 0.0))), length(Pp) - zr) - zr;
+              vec2 sm = vec2(1.0) - smoothstep(-rr, rr, inner);
+              O.rgb += dot(sm, vec2(exp(tail * Pp.y), 3.0)) * col * weight;
+              C.x += Y.x / 8.0;
+            }
+
+            vec3 colr = sqrt(tanhv(max(O.rgb * uGlow - vec3(0.04, 0.08, 0.02), 0.0)));
+            o = vec4(colr, uOpacity);
+          }
+
+          void main() {
+            vec4 color;
+            mainImage(color, vUv * iResolution.xy);
+            gl_FragColor = color;
+          }
+        `;
+
+        // ============================================================
+        //  HELPERS
+        // ============================================================
+        const hexToRGB = hex => {
+            const c = hex.replace('#', '').padEnd(6, '0');
+            const r = parseInt(c.slice(0, 2), 16) / 255;
+            const g = parseInt(c.slice(2, 4), 16) / 255;
+            const b = parseInt(c.slice(4, 6), 16) / 255;
+            return [r, g, b];
+        };
+
+        const rgbToHex = (r, g, b) => {
+            const toHex = v => Math.round(v * 255).toString(16).padStart(2, '0');
+            return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        };
+
+        const prepColors = input => {
+            const base = (input && input.length ? input : ['#A6C8FF', '#5227FF', '#FF9FFC']).slice(0, MAX_COLORS);
+            const count = base.length;
+            const arr = [];
+            for (let i = 0; i < MAX_COLORS; i++) arr.push(hexToRGB(base[Math.min(i, base.length - 1)]));
+            const avg = [0, 0, 0];
+            for (let i = 0; i < count; i++) {
+                avg[0] += arr[i][0];
+                avg[1] += arr[i][1];
+                avg[2] += arr[i][2];
+            }
+            avg[0] /= count;
+            avg[1] /= count;
+            avg[2] /= count;
+            return { arr, count, avg };
+        };
+
+        const randomBrightColor = () => {
+            const hue = Math.random();
+            const sat = 0.6 + Math.random() * 0.4;
+            const lig = 0.5 + Math.random() * 0.4;
+            const rgb = hslToRgb(hue, sat, lig);
+            return rgbToHex(rgb[0], rgb[1], rgb[2]);
+        };
+
+        const hslToRgb = (h, s, l) => {
+            let r, g, b;
+            if (s === 0) { r = g = b = l; } else {
+                const hue2rgb = (p, q, t) => {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1 / 6) return p + (q - p) * 6 * t;
+                    if (t < 1 / 2) return q;
+                    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+                    return p;
+                };
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1 / 3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1 / 3);
+            }
+            return [r, g, b];
+        };
+
+        // ============================================================
+        //  STATE
+        // ============================================================
+        const state = {
+            colors: ['#A6C8FF', '#5227FF', '#FF9FFC'],
+            bgColor: '#0A29FF',
+            speed: 0.5,
+            streakCount: 2,
+            streakWidth: 1.0,
+            streakLength: 1.0,
+            glow: 1.0,
+            density: 0.6,
+            twinkle: 1.0,
+            zoom: 3.0,
+            bgGlow: 0.5,
+            opacity: 1.0,
+            mouseEnabled: true,
+            mouseStrength: 0.5,
+            mouseRadius: 1.0,
+            mouseDampening: 0.15,
+        };
+
+        // ============================================================
+        //  OGL SETUP
+        // ============================================================
+        const renderer = new Renderer({
+            dpr: 1,
+            alpha: true,
+            antialias: true,
+        });
+        const gl = renderer.gl;
+        canvas.replaceWith(gl.canvas);
+        gl.canvas.style.display = 'block';
+        gl.canvas.style.width = '100%';
+        gl.canvas.style.height = '100%';
+
+        const { arr, count, avg } = prepColors(state.colors);
+
+        const uniforms = {
+            iResolution: { value: [1, 1, 1] },
+            iMouse: { value: [0, 0] },
+            iTime: { value: 0 },
+            uColor0: { value: arr[0] },
+            uColor1: { value: arr[1] },
+            uColor2: { value: arr[2] },
+            uColor3: { value: arr[3] },
+            uColor4: { value: arr[4] },
+            uColor5: { value: arr[5] },
+            uColor6: { value: arr[6] },
+            uColor7: { value: arr[7] },
+            uColorCount: { value: count },
+            uBgColor: { value: hexToRGB(state.bgColor) },
+            uMouseColor: { value: avg },
+            uSpeed: { value: state.speed },
+            uStreakCount: { value: state.streakCount },
+            uStreakWidth: { value: state.streakWidth },
+            uStreakLength: { value: state.streakLength },
+            uGlow: { value: state.glow },
+            uDensity: { value: state.density },
+            uTwinkle: { value: state.twinkle },
+            uZoom: { value: state.zoom },
+            uBgGlow: { value: state.bgGlow },
+            uOpacity: { value: state.opacity },
+            uMouseEnabled: { value: state.mouseEnabled ? 1 : 0 },
+            uMouseStrength: { value: state.mouseStrength },
+            uMouseRadius: { value: state.mouseRadius },
+        };
+
+        const program = new Program(gl, { vertex, fragment, uniforms });
+        const geometry = new Triangle(gl);
+        const mesh = new Mesh(gl, { geometry, program });
+
+        // ============================================================
+        //  RESIZE
+        // ============================================================
+        function resize() {
+            const rect = container.getBoundingClientRect();
+            const w = rect.width;
+            const h = rect.height;
+            renderer.setSize(w, h);
+            uniforms.iResolution.value = [gl.drawingBufferWidth, gl.drawingBufferHeight, 1];
+        }
+
+        const ro = new ResizeObserver(resize);
+        ro.observe(container);
+        resize();
+
+        // ============================================================
+        //  MOUSE
+        // ============================================================
+        const mouseTarget = [0, 0];
+        let lastTime = 0;
+
+        function onPointerMove(e) {
+            const rect = gl.canvas.getBoundingClientRect();
+            const scale = renderer.dpr || 1;
+            const x = (e.clientX - rect.left) * scale;
+            const y = (rect.height - (e.clientY - rect.top)) * scale;
+            mouseTarget[0] = x;
+            mouseTarget[1] = y;
+            if (state.mouseDampening <= 0) {
+                uniforms.iMouse.value = [x, y];
+            }
+        }
+
+        gl.canvas.addEventListener('pointermove', onPointerMove);
+        gl.canvas.style.touchAction = 'none';
+
+        // ============================================================
+        //  RENDER LOOP
+        // ============================================================
+        let paused = false;
+
+        function loop(t) {
+            requestAnimationFrame(loop);
+            uniforms.iTime.value = t * 0.001;
+
+            // mouse dampening
+            if (state.mouseDampening > 0) {
+                if (!lastTime) lastTime = t;
+                const dt = (t - lastTime) / 1000;
+                lastTime = t;
+                const tau = Math.max(1e-4, state.mouseDampening);
+                let factor = 1 - Math.exp(-dt / tau);
+                if (factor > 1) factor = 1;
+                const cur = uniforms.iMouse.value;
+                cur[0] += (mouseTarget[0] - cur[0]) * factor;
+                cur[1] += (mouseTarget[1] - cur[1]) * factor;
+            } else {
+                lastTime = t;
+            }
+
+            if (!paused) {
+                try { renderer.render({ scene: mesh }); } catch (_) {}
+            }
+        }
+        requestAnimationFrame(loop);
+
+        // ============================================================
+        //  UPDATE UNIFORM HELPER
+        // ============================================================
+        function updateUniform(key, val) {
+            if (uniforms[key]) {
+                if (typeof val === 'number') {
+                    uniforms[key].value = val;
+                } else if (Array.isArray(val)) {
+                    uniforms[key].value = val;
+                } else if (typeof val === 'boolean') {
+                    uniforms[key].value = val ? 1 : 0;
+                }
+            }
+        }
+
+        function updateColors(colors) {
+            const { arr, count, avg } = prepColors(colors);
+            state.colors = colors.slice();
+            for (let i = 0; i < MAX_COLORS; i++) {
+                const key = `uColor${i}`;
+                if (uniforms[key]) uniforms[key].value = arr[i];
+            }
+            uniforms.uColorCount.value = count;
+            uniforms.uMouseColor.value = avg;
+        }
+
+        // ============================================================
+        //  BIND UI
+        // ============================================================
+        // ---- Color pickers ----
+        const colorInputs = [0, 1, 2].map(i => $(`c${i}`));
+        colorInputs.forEach((el, i) => {
+            el.addEventListener('input', () => {
+                const newColors = colorInputs.map(inp => inp.value);
+                state.colors = newColors;
+                updateColors(newColors);
+            });
+        });
+
+        // ---- Random colors ----
+        document.getElementById('randomColors').addEventListener('click', () => {
+            const newColors = [];
+            for (let i = 0; i < 3; i++) {
+                let c = randomBrightColor();
+                while (newColors.some(ex => ex === c)) c = randomBrightColor();
+                newColors.push(c);
+            }
+            colorInputs.forEach((el, i) => { el.value = newColors[i]; });
+            state.colors = newColors;
+            updateColors(newColors);
+        });
+
+        // ---- Background color ----
+        const bgInput = document.getElementById('bgColor');
+        bgInput.addEventListener('input', () => {
+            state.bgColor = bgInput.value;
+            uniforms.uBgColor.value = hexToRGB(bgInput.value);
+            document.getElementById('bgColorVal').textContent = bgInput.value;
+        });
+
+        // ---- Range inputs ----
+        const rangeMap = {
+            speed: { el: 'speed', val: 'speedVal', key: 'uSpeed', decimals: 2 },
+            streakCount: { el: 'streakCount', val: 'streakCountVal', key: 'uStreakCount', decimals: 0 },
+            streakWidth: { el: 'streakWidth', val: 'streakWidthVal', key: 'uStreakWidth', decimals: 2 },
+            streakLength: { el: 'streakLength', val: 'streakLengthVal', key: 'uStreakLength', decimals: 2 },
+            glow: { el: 'glow', val: 'glowVal', key: 'uGlow', decimals: 2 },
+            density: { el: 'density', val: 'densityVal', key: 'uDensity', decimals: 2 },
+            twinkle: { el: 'twinkle', val: 'twinkleVal', key: 'uTwinkle', decimals: 2 },
+            zoom: { el: 'zoom', val: 'zoomVal', key: 'uZoom', decimals: 1 },
+            bgGlow: { el: 'bgGlow', val: 'bgGlowVal', key: 'uBgGlow', decimals: 2 },
+            opacity: { el: 'opacity', val: 'opacityVal', key: 'uOpacity', decimals: 2 },
+            mouseStrength: { el: 'mouseStrength', val: 'mouseStrengthVal', key: 'uMouseStrength', decimals: 2 },
+            mouseRadius: { el: 'mouseRadius', val: 'mouseRadiusVal', key: 'uMouseRadius', decimals: 2 },
+            mouseDampening: { el: 'mouseDampening', val: 'mouseDampeningVal', key: 'uMouseDampening', decimals: 2 },
+        };
+
+        Object.values(rangeMap).forEach(({ el, val, key, decimals }) => {
+            const input = document.getElementById(el);
+            const display = document.getElementById(val);
+            input.addEventListener('input', () => {
+                const v = parseFloat(input.value);
+                display.textContent = v.toFixed(decimals);
+                state[key.replace('u', '').toLowerCase()] = v;
+                updateUniform(key, key === 'uStreakCount' ? Math.round(v) : v);
+            });
+        });
+
+        // ---- Mouse toggle ----
+        const mouseToggle = document.getElementById('mouseEnabled');
+        const mouseLabel = document.getElementById('mouseLabel');
+        mouseToggle.addEventListener('change', () => {
+            const on = mouseToggle.checked;
+            state.mouseEnabled = on;
+            mouseLabel.textContent = on ? 'On' : 'Off';
+            updateUniform('uMouseEnabled', on);
+        });
+
+        // ---- Panel collapse ----
+        const panel = document.getElementById('panel');
+        const panelToggle = document.getElementById('panelToggle');
+        const panelHeader = document.getElementById('panelHeader');
+        let panelCollapsed = false;
+
+        function togglePanel() {
+            panelCollapsed = !panelCollapsed;
+            panel.classList.toggle('collapsed', panelCollapsed);
+            panelToggle.textContent = panelCollapsed ? '▸' : '▾';
+        }
+        panelHeader.addEventListener('click', togglePanel);
+        panelToggle.addEventListener('click', (e) => { e.stopPropagation();
+            togglePanel(); });
+
+        // ============================================================
+        //  EXPORT: FRAME PNG
+        // ============================================================
+        document.getElementById('exportFrame').addEventListener('click', () => {
+            const w = gl.drawingBufferWidth;
+            const h = gl.drawingBufferHeight;
+            const pixels = new Uint8Array(w * h * 4);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+            // Flip Y
+            const flipped = new Uint8Array(w * h * 4);
+            for (let y = 0; y < h; y++) {
+                const srcRow = pixels.subarray((h - 1 - y) * w * 4, (h - y) * w * 4);
+                flipped.set(srcRow, y * w * 4);
+            }
+
+            const canvas2 = document.createElement('canvas');
+            canvas2.width = w;
+            canvas2.height = h;
+            const ctx = canvas2.getContext('2d');
+            const imageData = ctx.createImageData(w, h);
+            imageData.data.set(flipped);
+            ctx.putImageData(imageData, 0, 0);
+            const link = document.createElement('a');
+            link.download = `lightfall_frame_${Date.now()}.png`;
+            link.href = canvas2.toDataURL('image/png');
+            link.click();
+        });
+
+        // ============================================================
+        //  EXPORT: 4K SEQUENCE
+        // ============================================================
+        let exportRunning = false;
+        let exportCancelFlag = false;
+
+        const export4KBtn = document.getElementById('export4K');
+        const exportCancelBtn = document.getElementById('exportCancel');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+        const progressLabel = document.getElementById('progressLabel');
+
+        async function export4K() {
+            if (exportRunning) return;
+
+            const duration = parseFloat(document.getElementById('exportDuration').value) || 5;
+            const fps = parseInt(document.getElementById('exportFps').value, 10) || 30;
+            const totalFrames = Math.floor(duration * fps);
+            if (totalFrames < 1) { alert('Durasi atau FPS terlalu rendah.'); return; }
+            if (totalFrames > 3600) { alert('Terlalu banyak frame (>3600). Turunkan durasi atau FPS.'); return; }
+
+            exportRunning = true;
+            exportCancelFlag = false;
+            export4KBtn.disabled = true;
+            exportCancelBtn.style.display = 'inline-flex';
+            progressBar.classList.add('active');
+            progressLabel.classList.add('active');
+
+            const targetW = 3840;
+            const targetH = 2160;
+
+            // Renderer sementara untuk 4K
+            const tempRenderer = new Renderer({
+                dpr: 1,
+                alpha: true,
+                antialias: true,
+                width: targetW,
+                height: targetH,
+            });
+            const tempGl = tempRenderer.gl;
+            const tempProgram = new Program(tempGl, { vertex, fragment, uniforms });
+            const tempMesh = new Mesh(tempGl, { geometry, program: tempProgram });
+
+            // Salin uniform values
+            for (const key in uniforms) {
+                if (tempProgram.uniforms[key]) {
+                    const val = uniforms[key].value;
+                    if (Array.isArray(val)) {
+                        tempProgram.uniforms[key].value = [...val];
+                    } else {
+                        tempProgram.uniforms[key].value = val;
+                    }
+                }
+            }
+            tempProgram.uniforms.iResolution.value = [targetW, targetH, 1];
+
+            const frameData = [];
+
+            try {
+                for (let i = 0; i < totalFrames; i++) {
+                    if (exportCancelFlag) break;
+
+                    const t = (i / fps) * 1000;
+                    tempProgram.uniforms.iTime.value = t * 0.001;
+
+                    if (state.mouseDampening > 0) {
+                        tempProgram.uniforms.iMouse.value = [...mouseTarget];
+                    } else {
+                        tempProgram.uniforms.iMouse.value = [...uniforms.iMouse.value];
+                    }
+
+                    tempRenderer.render({ scene: tempMesh });
+
+                    const pixels = new Uint8Array(targetW * targetH * 4);
+                    tempGl.readPixels(0, 0, targetW, targetH, tempGl.RGBA, tempGl.UNSIGNED_BYTE, pixels);
+
+                    // Flip Y
+                    const flipped = new Uint8Array(targetW * targetH * 4);
+                    for (let y = 0; y < targetH; y++) {
+                        const srcRow = pixels.subarray((targetH - 1 - y) * targetW * 4, (targetH - y) * targetW * 4);
+                        flipped.set(srcRow, y * targetW * 4);
+                    }
+
+                    frameData.push(flipped);
+
+                    const pct = ((i + 1) / totalFrames * 100);
+                    progressFill.style.width = pct + '%';
+                    progressLabel.textContent = `Rendering ${i+1}/${totalFrames} (${pct.toFixed(1)}%)`;
+
+                    await new Promise(r => setTimeout(r, 0));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Gagal render: ' + err.message);
+                exportRunning = false;
+                export4KBtn.disabled = false;
+                exportCancelBtn.style.display = 'none';
+                progressBar.classList.remove('active');
+                progressLabel.classList.remove('active');
+                tempRenderer.destroy();
+                return;
+            }
+
+            if (exportCancelFlag) {
+                progressLabel.textContent = 'Dibatalkan.';
+                exportRunning = false;
+                export4KBtn.disabled = false;
+                exportCancelBtn.style.display = 'none';
+                setTimeout(() => {
+                    progressBar.classList.remove('active');
+                    progressLabel.classList.remove('active');
+                }, 1000);
+                tempRenderer.destroy();
+                return;
+            }
+
+            // ZIP menggunakan JSZip
+            try {
+                const JSZip = (await import('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js')).default;
+                const zip = new JSZip();
+                const folder = zip.folder('lightfall_frames');
+
+                progressLabel.textContent = 'Membuat ZIP...';
+
+                for (let i = 0; i < frameData.length; i++) {
+                    const canvas2 = document.createElement('canvas');
+                    canvas2.width = targetW;
+                    canvas2.height = targetH;
+                    const ctx = canvas2.getContext('2d');
+                    const imageData = ctx.createImageData(targetW, targetH);
+                    imageData.data.set(frameData[i]);
+                    ctx.putImageData(imageData, 0, 0);
+
+                    const blob = await new Promise(resolve => canvas2.toBlob(resolve, 'image/png'));
+                    const num = String(i + 1).padStart(4, '0');
+                    folder.file(`frame_${num}.png`, blob);
+
+                    if (i % 10 === 0) {
+                        progressLabel.textContent = `ZIP ${i+1}/${frameData.length}`;
+                        await new Promise(r => setTimeout(r, 0));
+                    }
+                }
+
+                progressLabel.textContent = 'Mengunduh...';
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const link = document.createElement('a');
+                link.download = `lightfall_4k_${Date.now()}.zip`;
+                link.href = URL.createObjectURL(zipBlob);
+                link.click();
+                URL.revokeObjectURL(link.href);
+
+                progressLabel.textContent = `Selesai! ${frameData.length} frame.`;
+                setTimeout(() => {
+                    progressBar.classList.remove('active');
+                    progressLabel.classList.remove('active');
+                }, 2000);
+
+            } catch (err) {
+                console.error(err);
+                progressLabel.textContent = 'Fallback: download satu-satu...';
+                for (let i = 0; i < Math.min(frameData.length, 100); i++) {
+                    const canvas2 = document.createElement('canvas');
+                    canvas2.width = targetW;
+                    canvas2.height = targetH;
+                    const ctx = canvas2.getContext('2d');
+                    const imageData = ctx.createImageData(targetW, targetH);
+                    imageData.data.set(frameData[i]);
+                    ctx.putImageData(imageData, 0, 0);
+                    const link = document.createElement('a');
+                    const num = String(i + 1).padStart(4, '0');
+                    link.download = `frame_${num}.png`;
+                    link.href = canvas2.toDataURL('image/png');
+                    link.click();
+                    await new Promise(r => setTimeout(r, 100));
+                }
+                progressLabel.textContent = `Download ${Math.min(frameData.length, 100)} frame selesai.`;
+                setTimeout(() => {
+                    progressBar.classList.remove('active');
+                    progressLabel.classList.remove('active');
+                }, 3000);
+            }
+
+            tempRenderer.destroy();
+            exportRunning = false;
+            export4KBtn.disabled = false;
+            exportCancelBtn.style.display = 'none';
+        }
+
+        export4KBtn.addEventListener('click', export4K);
+        exportCancelBtn.addEventListener('click', () => {
+            exportCancelFlag = true;
+            exportCancelBtn.disabled = true;
+            progressLabel.textContent = 'Membatalkan...';
+        });
+
+        console.log('🚀 Lightfall siap! (OGL via esm.sh)');
+        console.log('💡 Panel kontrol untuk mengatur animasi.');
+        console.log('📷 Export Frame PNG atau 4K sequence.');
+    </script>
+</body>
+</html>
