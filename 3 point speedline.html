@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3-Point Speed Lines - Three.js</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #050510; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+        // ==========================================
+        // 🔧 1. SETTING KONFIGURASI GARIS (Ubah Sesuka Hati)
+        // ==========================================
+        const settings = {
+            // Jarak antar lajur ke kiri/tengah/kanan dari pusat (0)
+            trackDistanceLeft: 4.0,
+            trackDistanceMiddle: 0.0,
+            trackDistanceRight: 4.0,
+
+            // Ketebalan dan panjang setiap garis (dalam satuan unit 3D)
+            lineWidth: 0.6,
+            lineLength: 5.0,
+
+            // Jumlah garis per lajur (semakin banyak semakin padat)
+            countPerTrack: 35,
+
+            // Kecepatan pergerakan garis (mundur ke depan)
+            speed: 0.8,
+            
+            // Batas jarak Z (depan-belakang) agar garis bisa looping tak terbatas
+            zFar: 50,
+            zNear: -30
+        };
+
+        // ==========================================
+        // 🚀 2. INISIALISASI THREE.JS
+        // ==========================================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020510); // Latar belakang gelap
+
+        // Kamera statis (DIAM)
+        const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
+        camera.position.set(0, 1, 10); // Posisi kamera di Z=10
+        camera.lookAt(0, 0, 0); // Menghadap ke titik hilang
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // ==========================================
+        // 🌟 3. POST-PROCESSING (Efek Pendar Cahaya Neon)
+        // ==========================================
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        // (Strength, Radius, Threshold)
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            1.8, // Kekuatan glow
+            0.4,  // Sebaran cahaya
+            0.85  // Ambang kecerahan
+        );
+        composer.addPass(bloomPass);
+
+        // ==========================================
+        // 🛤️ 4. FUNGSI MEMBUAT SPEED LINES
+        // ==========================================
+        function createSpeedLine(width, length, color) {
+            const geometry = new THREE.PlaneGeometry(width, length);
+            const material = new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            // Putar bidang agar membentang sepanjang sumbu Z (seperti garis panjang)
+            mesh.rotation.x = -Math.PI / 2;
+            return mesh;
+        }
+
+        function createTrack(distanceX, width, length, count, zFar, zNear, color) {
+            const group = new THREE.Group();
+            const lines = [];
+            for (let i = 0; i < count; i++) {
+                const mesh = createSpeedLine(width, length, color);
+                // Sebar secara acak di sepanjang sumbu Z
+                const zPos = zNear + Math.random() * (zFar - zNear);
+                mesh.position.set(distanceX, 0, zPos);
+                group.add(mesh);
+                lines.push(mesh);
+            }
+            return { group, lines };
+        }
+
+        // ==========================================
+        // 🎨 5. BENTUK 3 LAJUR (KIRI, TENGAH, KANAN)
+        // ==========================================
+        // Warna variatif agar 3 titik terlihat beda (Biru Neon, Cyan, Ungu Muda)
+        const colorLeft = new THREE.Color(0x0044ff);
+        const colorMiddle = new THREE.Color(0x00ddff);
+        const colorRight = new THREE.Color(0x8866ff);
+
+        // Lajur KIRI
+        const leftTrack = createTrack(
+            -settings.trackDistanceLeft, settings.lineWidth, settings.lineLength,
+            settings.countPerTrack, settings.zFar, settings.zNear, colorLeft
+        );
+        scene.add(leftTrack.group);
+
+        // Lajur TENGAH
+        const middleTrack = createTrack(
+            settings.trackDistanceMiddle, settings.lineWidth, settings.lineLength,
+            settings.countPerTrack, settings.zFar, settings.zNear, colorMiddle
+        );
+        scene.add(middleTrack.group);
+
+        // Lajur KANAN
+        const rightTrack = createTrack(
+            settings.trackDistanceRight, settings.lineWidth, settings.lineLength,
+            settings.countPerTrack, settings.zFar, settings.zNear, colorRight
+        );
+        scene.add(rightTrack.group);
+
+        // ==========================================
+        // 🔄 6. ANIMASI (GERAKKAN GARIS, KAMERA DIAM)
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Ambil setting speed & batas z
+            const speed = settings.speed;
+            const zFar = settings.zFar;
+            const zNear = settings.zNear;
+
+            // Update posisi semua garis pada ketiga lajur
+            [leftTrack.lines, middleTrack.lines, rightTrack.lines].forEach(trackLines => {
+                trackLines.forEach(mesh => {
+                    // Geser maju menuju kamera
+                    mesh.position.z += speed;
+                    
+                    // Looping: jika sudah melewati kamera, kembalikan ke belakang lagi
+                    if (mesh.position.z > zFar) {
+                        mesh.position.z = zNear - Math.random() * 5;
+                    }
+                });
+            });
+
+            // Render dengan efek Bloom
+            composer.render();
+        }
+        animate();
+
+        // ==========================================
+        // 📱 7. RESPONSIVE HANDLE (Jika Ukuran Window Berubah)
+        // ==========================================
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+        });
+    </script>
+</body>
+</html>

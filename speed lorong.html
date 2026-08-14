@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neon Light Tunnel - Three.js</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #050510; }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // Opsional untuk debug
+
+        // 1. Setup Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050510); // Latar gelap kebiruan
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 10);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. Setup Post-Processing (Bloom / Glow)
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        // Parameter (Strength, Radius, Threshold)
+        // Threshold tinggi agar hanya bagian terang (garis neon) yang berpendaran
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            1.5, // Strength (kekuatan cahaya)
+            0.4, // Radius (sebaran cahaya)
+            0.85 // Threshold (ambang batas kecerahan)
+        );
+        composer.addPass(bloomPass);
+
+        // 3. Membuat Jalur Melengkung (S-Curve)
+        const controlPoints = [
+            new THREE.Vector3(0, 0, -10),
+            new THREE.Vector3(5, 4, -5),
+            new THREE.Vector3(-3, -2, 5),
+            new THREE.Vector3(6, 5, 15),
+            new THREE.Vector3(-4, -3, 25)
+        ];
+        const curve = new THREE.CatmullRomCurve3(controlPoints);
+
+        // 4. Membuat "Kabel-kabel" / Garis Cahaya Terowongan
+        const numCables = 30; // Jumlah garis paralel
+        const tunnelRadius = 2.5;
+
+        // Warna biru variatif
+        const colors = [0x0055ff, 0x0088ff, 0x00aaff, 0x00ffff]; 
+
+        for (let i = 0; i < numCables; i++) {
+            // Distribusi melingkar di sekitar jalur utama
+            const angle = (i / numCables) * Math.PI * 2;
+            const offsetX = Math.cos(angle) * tunnelRadius;
+            const offsetY = Math.sin(angle) * tunnelRadius;
+
+            // Geser setiap titik kontrol ke arah luar
+            const cablePoints = controlPoints.map(p => 
+                new THREE.Vector3(p.x + offsetX, p.y + offsetY, p.z)
+            );
+            const cableCurve = new THREE.CatmullRomCurve3(cablePoints);
+            const pts = cableCurve.getPoints(100);
+            
+            const geometry = new THREE.BufferGeometry().setFromPoints(pts);
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            // Opacity 0.2 - 0.6 agar terlihat seperti serat optik
+            const material = new THREE.LineBasicMaterial({ 
+                color: color,
+                transparent: true,
+                opacity: Math.random() * 0.4 + 0.2 
+            });
+            const line = new THREE.Line(geometry, material);
+            scene.add(line);
+        }
+
+        // Tambahkan beberapa garis "inti" yang sangat terang (akan bloom) di tengah
+        const coreGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(150));
+        const coreMat = new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 1 }); // Inti putih/kebiruan
+        const coreLine = new THREE.Line(coreGeo, coreMat);
+        scene.add(coreLine);
+
+        // 5. Sistem Partikel (Debu Cahaya yang bergerak cepat)
+        const particleCount = 800;
+        const particleGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const particleProgress = new Float32Array(particleCount); // Untuk melacak posisi di kurva
+
+        for (let i = 0; i < particleCount; i++) {
+            // Sebar partikel secara acak di sepanjang kurva (0.0 - 1.0)
+            particleProgress[i] = Math.random(); 
+            
+            // Sebaran posisi awal
+            const pos = curve.getPoint(particleProgress[i]);
+            // Tambahkan random offset agar tidak lurus sempurna
+            const offsetX = (Math.random() - 0.5) * 4;
+            const offsetY = (Math.random() - 0.5) * 4;
+            const offsetZ = (Math.random() - 0.5) * 1;
+            
+            positions[i * 3] = pos.x + offsetX;
+            positions[i * 3 + 1] = pos.y + offsetY;
+            positions[i * 3 + 2] = pos.z + offsetZ;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        // Buat titik partikel (menggunakan texture lingkaran kecil)
+        const canvas = document.createElement('canvas');
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.5, 'rgba(100,200,255,1)');
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 32, 32);
+        const texture = new THREE.CanvasTexture(canvas);
+
+        const particleMat = new THREE.PointsMaterial({
+            size: 0.25,
+            map: texture,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            color: 0x88ddff
+        });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // 6. Animasi (Kamera bergerak maju mengikuti kurva)
+        let progress = 0;
+        const speed = 0.001;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Update posisi kamera
+            progress += speed;
+            if (progress > 1.0) progress = 0.0;
+
+            const camPos = curve.getPoint(progress);
+            const lookTarget = curve.getPoint((progress + 0.05) % 1.0); // Lihat 5% ke depan
+            
+            camera.position.copy(camPos);
+            camera.lookAt(lookTarget);
+
+            // Update posisi partikel (gerakkan maju di sepanjang kurva)
+            const positionsAttr = particles.geometry.attributes.position;
+            const posArray = positionsAttr.array;
+
+            for (let i = 0; i < particleCount; i++) {
+                // Majukan progress partikel
+                particleProgress[i] += (Math.random() * 0.001 + 0.002); // Kecepatan acak
+                if (particleProgress[i] > 1.0) particleProgress[i] = 0.0;
+
+                const p = curve.getPoint(particleProgress[i]);
+                // Tambahkan offset random agar partikel mengikuti gerakan flow
+                const offsetX = (Math.sin(particleProgress[i] * 10 + i) * 1.5);
+                const offsetY = (Math.cos(particleProgress[i] * 8 + i) * 1.5);
+                
+                posArray[i * 3] = p.x + offsetX;
+                posArray[i * 3 + 1] = p.y + offsetY;
+                posArray[i * 3 + 2] = p.z;
+            }
+            positionsAttr.needsUpdate = true;
+
+            // Render dengan Post-Processing (Bloom)
+            composer.render();
+        }
+
+        animate();
+
+        // 7. Handle Resize Window
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+        });
+    </script>
+</body>
+</html>

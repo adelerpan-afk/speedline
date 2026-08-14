@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Speed Lines Configurable - Three.js</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0a0a14; font-family: 'Segoe UI', sans-serif; color: #e0e0e0; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* Canvas 16:9 Container */
+        #canvas-wrapper {
+            flex: 1;
+            width: 100%;
+            max-width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #050510;
+            position: relative;
+            margin: auto;
+            overflow: hidden;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* UI Control Panel */
+        #ui-wrapper {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            width: 320px;
+            background: rgba(10, 10, 20, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.8);
+            max-height: calc(100vh - 40px);
+            display: flex;
+            flex-direction: column;
+        }
+        #ui-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            cursor: pointer;
+            user-select: none;
+        }
+        #ui-header h3 { margin: 0; font-weight: 400; color: #00d4ff; }
+        #toggle-btn { background: none; border: none; color: #aaa; font-size: 18px; cursor: pointer; }
+        #panel-content {
+            overflow-y: auto;
+            flex: 1;
+            padding-right: 4px;
+        }
+        #panel-content::-webkit-scrollbar { width: 4px; }
+        #panel-content::-webkit-scrollbar-thumb { background: #00d4ff; border-radius: 4px; }
+
+        .section {
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .section:last-child { border-bottom: none; margin-bottom: 0; }
+        .section-title { font-size: 12px; text-transform: uppercase; color: #aaa; margin-bottom: 8px; letter-spacing: 1px; }
+        .row { display: flex; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 60px; }
+        label { font-size: 11px; color: #ccc; display: block; margin-bottom: 2px; }
+        input[type="range"], input[type="number"] { width: 100%; background: #222; border: none; color: #fff; padding: 4px; border-radius: 4px; font-size: 12px; }
+        input[type="range"] { accent-color: #00d4ff; padding: 0; }
+        .val { font-size: 10px; color: #00d4ff; float: right; }
+
+        .btn {
+            background: #1a1a2e;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            width: 100%;
+            margin-top: 4px;
+        }
+        .btn:hover { background: #2a2a4e; border-color: #00d4ff; }
+        .btn-primary { background: #0055ff; border-color: #0055ff; }
+        .btn-primary:hover { background: #0044dd; }
+        .btn-success { background: #00aa55; border-color: #00aa55; }
+        .btn-success:hover { background: #008844; }
+        
+        .toggle-container { display: flex; align-items: center; justify-content: space-between; background: #151525; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; }
+        .toggle-switch { position: relative; width: 36px; height: 20px; background: #333; border-radius: 10px; cursor: pointer; transition: 0.3s; }
+        .toggle-switch.active { background: #0055ff; }
+        .toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: 0.3s; }
+        .toggle-switch.active::after { left: 18px; }
+
+        /* Hidden state */
+        #panel-content.collapsed { display: none; }
+    </style>
+</head>
+<body>
+    <div id="canvas-wrapper">
+        <div id="canvas-container"></div>
+    </div>
+
+    <div id="ui-wrapper">
+        <div id="ui-header">
+            <h3>⚡ Control Panel</h3>
+            <button id="toggle-btn">▼</button>
+        </div>
+        <div id="panel-content">
+
+            <!-- BASIC SETTINGS -->
+            <div class="section">
+                <div class="section-title">Basic Settings</div>
+                <div class="row">
+                    <div class="col"><label>Speed</label><input type="range" id="speed" min="0.0" max="1.0" step="0.01"><span class="val" id="speed-val">0.25</span></div>
+                    <div class="col"><label>Line Length</label><input type="range" id="lineLength" min="1" max="10" step="0.5"><span class="val" id="lineLength-val">4.0</span></div>
+                </div>
+                <div class="row">
+                    <div class="col"><label>X Min (Left)</label><input type="range" id="xMin" min="-25" max="0" step="1"><span class="val" id="xMin-val">-15</span></div>
+                    <div class="col"><label>X Max (Right)</label><input type="range" id="xMax" min="0" max="25" step="1"><span class="val" id="xMax-val">15</span></div>
+                </div>
+                <div class="row">
+                    <div class="col"><label>Y Min (Bottom)</label><input type="range" id="yMin" min="-10" max="0" step="0.5"><span class="val" id="yMin-val">-6</span></div>
+                    <div class="col"><label>Y Max (Top)</label><input type="range" id="yMax" min="0" max="10" step="0.5"><span class="val" id="yMax-val">6</span></div>
+                </div>
+                <div class="row">
+                    <div class="col"><label>Vertical Rows</label><input type="range" id="verticalLines" min="5" max="80" step="1"><span class="val" id="verticalLines-val">40</span></div>
+                    <div class="col"><label>Lines per Row</label><input type="range" id="linesPerRow" min="5" max="40" step="1"><span class="val" id="linesPerRow-val">15</span></div>
+                </div>
+            </div>
+
+            <!-- ADVANCED SETTINGS -->
+            <div class="section">
+                <div class="section-title">Advanced Settings</div>
+                <div class="row">
+                    <div class="col"><label>Bloom Strength</label><input type="range" id="bloomStrength" min="0" max="3" step="0.1"><span class="val" id="bloomStrength-val">1.2</span></div>
+                    <div class="col"><label>Bloom Radius</label><input type="range" id="bloomRadius" min="0" max="1" step="0.05"><span class="val" id="bloomRadius-val">0.3</span></div>
+                    <div class="col"><label>Bloom Threshold</label><input type="range" id="bloomThreshold" min="0" max="1" step="0.05"><span class="val" id="bloomThreshold-val">0.8</span></div>
+                </div>
+                <div class="row">
+                    <div class="col"><label>Opacity Min</label><input type="range" id="opacityMin" min="0" max="1" step="0.05"><span class="val" id="opacityMin-val">0.2</span></div>
+                    <div class="col"><label>Opacity Max</label><input type="range" id="opacityMax" min="0" max="1" step="0.05"><span class="val" id="opacityMax-val">0.7</span></div>
+                    <div class="col"><label>Z Spread</label><input type="range" id="zSpread" min="0" max="6" step="0.5"><span class="val" id="zSpread-val">3.0</span></div>
+                </div>
+                
+                <div class="toggle-container">
+                    <span>Mouse Interaction (Orbit)</span>
+                    <div id="mouse-toggle" class="toggle-switch"></div>
+                </div>
+                
+                <button id="random-color-btn" class="btn">🎲 Randomize Colors</button>
+            </div>
+
+            <!-- EXPORT SECTION -->
+            <div class="section">
+                <div class="section-title">Export 4K (PNG for FFmpeg)</div>
+                <div class="row">
+                    <div class="col"><label>Duration (sec)</label><input type="number" id="duration" value="5" min="1" step="1"></div>
+                    <div class="col"><label>FPS</label><input type="number" id="fps" value="30" min="1" step="1"></div>
+                </div>
+                <button id="export-frame-btn" class="btn btn-primary">📸 Export Single Frame 4K</button>
+                <button id="export-sequence-btn" class="btn btn-success">🎬 Export Sequence 4K (FFmpeg)</button>
+                <div id="export-status" style="font-size: 11px; color: #888; margin-top: 6px; text-align: center;"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==========================================
+        // 1. SETTING KONFIGURASI (Default Values)
+        // ==========================================
+        const settings = {
+            speed: 0.25,
+            lineLength: 4.0,
+            xMin: -15.0,
+            xMax: 15.0,
+            yMin: -6.0,
+            yMax: 6.0,
+            verticalLines: 40,
+            linesPerRow: 15,
+            bloomStrength: 1.2,
+            bloomRadius: 0.3,
+            bloomThreshold: 0.8,
+            opacityMin: 0.2,
+            opacityMax: 0.7,
+            zSpread: 3.0
+        };
+        let colorPalette = [0x0055ff, 0x0088ff, 0x00aaff, 0x00ffff, 0x8888ff, 0xffffff];
+        let mouseInteractionEnabled = false;
+
+        // ==========================================
+        // 2. INISIALISASI THREE.JS & RENDERER 16:9
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const wrapper = document.getElementById('canvas-wrapper');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020510);
+
+        // Kamera dengan FOV 60
+        const camera = new THREE.PerspectiveCamera(60, 16/9, 0.1, 100);
+        camera.position.set(0, 0, 14); 
+        camera.lookAt(0, 0, 0);
+
+        // Renderer mengikuti ukuran container
+        const rect = wrapper.getBoundingClientRect();
+        const width = rect.width || window.innerWidth;
+        const height = width * (9/16); // Force 16:9
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls untuk Mouse Interaction
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enabled = false; // Default mati
+
+        // ==========================================
+        // 3. POST-PROCESSING (Bloom)
+        // ==========================================
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(width, height),
+            settings.bloomStrength,
+            settings.bloomRadius,
+            settings.bloomThreshold
+        );
+        composer.addPass(bloomPass);
+
+        // ==========================================
+        // 4. CORE LOGIC: GENERATE & REBUILD LINES
+        // ==========================================
+        let allLines = [];
+
+        function generateLines() {
+            // Hapus garis lama
+            allLines.forEach(line => scene.remove(line));
+            allLines = [];
+
+            const halfLen = settings.lineLength / 2;
+            const geometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-halfLen, 0, 0),
+                new THREE.Vector3(halfLen, 0, 0)
+            ]);
+
+            const yStep = (settings.yMax - settings.yMin) / (settings.verticalLines - 1 || 1);
+
+            for (let yPos = settings.yMin; yPos <= settings.yMax; yPos += yStep) {
+                for (let i = 0; i < settings.linesPerRow; i++) {
+                    const randomColor = colorPalette[Math.floor(Math.random() * colorPalette.length)];
+                    const opacity = settings.opacityMin + Math.random() * (settings.opacityMax - settings.opacityMin);
+                    
+                    const material = new THREE.LineBasicMaterial({
+                        color: randomColor,
+                        transparent: true,
+                        opacity: opacity,
+                    });
+
+                    const line = new THREE.Line(geometry, material);
+                    const xPos = settings.xMin + Math.random() * (settings.xMax - settings.xMin);
+                    const zPos = (Math.random() - 0.5) * settings.zSpread; 
+
+                    line.position.set(xPos, yPos, zPos);
+                    scene.add(line);
+                    allLines.push(line);
+                }
+            }
+        }
+
+        function updateBloomParams() {
+            bloomPass.strength = settings.bloomStrength;
+            bloomPass.radius = settings.bloomRadius;
+            bloomPass.threshold = settings.bloomThreshold;
+        }
+
+        // ==========================================
+        // 5. UI BINDING (Value -> Settings -> Rebuild/Update)
+        // ==========================================
+        const inputs = {};
+        
+        function bindInput(id, settingKey, isRebuildNeeded = false, isBloom = false) {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(id + '-val');
+            if (!el) return;
+
+            el.addEventListener('input', () => {
+                const v = parseFloat(el.value);
+                settings[settingKey] = v;
+                if (valEl) valEl.textContent = v.toFixed(v % 1 === 0 ? 0 : 2);
+                
+                if (isBloom) updateBloomParams();
+                if (isRebuildNeeded) generateLines();
+            });
+            // Set default value
+            el.value = settings[settingKey];
+            if (valEl) valEl.textContent = settings[settingKey].toFixed(settings[settingKey] % 1 === 0 ? 0 : 2);
+        }
+
+        // Basic (Rebuild needed: xMin, xMax, yMin, yMax, verticalLines, linesPerRow, lineLength, opacityMin, opacityMax, zSpread)
+        bindInput('speed', 'speed');
+        bindInput('lineLength', 'lineLength', true);
+        bindInput('xMin', 'xMin', true);
+        bindInput('xMax', 'xMax', true);
+        bindInput('yMin', 'yMin', true);
+        bindInput('yMax', 'yMax', true);
+        bindInput('verticalLines', 'verticalLines', true);
+        bindInput('linesPerRow', 'linesPerRow', true);
+
+        // Advanced (Bloom no rebuild)
+        bindInput('bloomStrength', 'bloomStrength', false, true);
+        bindInput('bloomRadius', 'bloomRadius', false, true);
+        bindInput('bloomThreshold', 'bloomThreshold', false, true);
+        bindInput('opacityMin', 'opacityMin', true);
+        bindInput('opacityMax', 'opacityMax', true);
+        bindInput('zSpread', 'zSpread', true);
+
+        // Mouse Interaction Toggle
+        const mouseToggle = document.getElementById('mouse-toggle');
+        mouseToggle.addEventListener('click', () => {
+            mouseInteractionEnabled = !mouseInteractionEnabled;
+            controls.enabled = mouseInteractionEnabled;
+            mouseToggle.classList.toggle('active');
+        });
+
+        // Random Colors
+        document.getElementById('random-color-btn').addEventListener('click', () => {
+            colorPalette = [];
+            for(let i=0; i<6; i++) {
+                // Generate random bright hex colors
+                const r = Math.floor(Math.random() * 100) + 155;
+                const g = Math.floor(Math.random() * 100) + 155;
+                const b = 255;
+                colorPalette.push((r << 16) | (g << 8) | b);
+            }
+            generateLines();
+        });
+
+        // UI Collapsible
+        const panel = document.getElementById('panel-content');
+        const toggleBtn = document.getElementById('toggle-btn');
+        let isPanelOpen = true;
+        toggleBtn.addEventListener('click', () => {
+            isPanelOpen = !isPanelOpen;
+            panel.classList.toggle('collapsed');
+            toggleBtn.textContent = isPanelOpen ? '▼' : '▲';
+        });
+
+        // ==========================================
+        // 6. ANIMASI LOOP
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const speed = settings.speed;
+            const xMin = settings.xMin;
+            const xMax = settings.xMax;
+
+            allLines.forEach(line => {
+                line.position.x += speed;
+                if (line.position.x > xMax) {
+                    line.position.x = xMin - (Math.random() * 2);
+                }
+            });
+
+            controls.update();
+            composer.render();
+        }
+
+        generateLines();
+        animate();
+
+        // ==========================================
+        // 7. HANDLE RESIZE 16:9
+        // ==========================================
+        window.addEventListener('resize', () => {
+            const rect = wrapper.getBoundingClientRect();
+            const w = rect.width || window.innerWidth;
+            const h = w * (9/16); // Maintain 16:9
+            
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+        });
+
+        // ==========================================
+        // 8. EXPORT FUNCTIONS (4K PNG)
+        // ==========================================
+        const statusDiv = document.getElementById('export-status');
+
+        // Helper: Resize renderer to 4K, capture, then reset
+        async function capture4K() {
+            const origW = renderer.domElement.width;
+            const origH = renderer.domElement.height;
+            const origPixelRatio = renderer.getPixelRatio();
+
+            // Set to 4K (3840x2160)
+            renderer.setSize(3840, 2160);
+            renderer.setPixelRatio(1);
+            composer.setSize(3840, 2160);
+            
+            // Render once
+            composer.render();
+            
+            // Get as blob
+            const blob = await new Promise(resolve => renderer.domElement.toBlob(resolve, 'image/png'));
+            
+            // Reset renderer
+            renderer.setSize(origW, origH);
+            renderer.setPixelRatio(origPixelRatio);
+            composer.setSize(origW, origH);
+            
+            return blob;
+        }
+
+        document.getElementById('export-frame-btn').addEventListener('click', async () => {
+            statusDiv.textContent = 'Rendering single 4K frame...';
+            const blob = await capture4K();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `frame_4k.png`;
+            a.click();
+            URL.revokeObjectURL(url);
+            statusDiv.textContent = 'Single frame downloaded!';
+            setTimeout(() => statusDiv.textContent = '', 3000);
+        });
+
+        document.getElementById('export-sequence-btn').addEventListener('click', async () => {
+            const duration = parseFloat(document.getElementById('duration').value) || 5;
+            const fps = parseInt(document.getElementById('fps').value) || 30;
+            const totalFrames = Math.floor(duration * fps);
+            
+            statusDiv.textContent = `Starting export: ${totalFrames} frames (4K)... DO NOT CLOSE TAB.`;
+            
+            // Force disable UI interaction during export to prevent issues
+            const origSpeed = settings.speed;
+            const origMouse = mouseInteractionEnabled;
+            controls.enabled = false;
+
+            const origW = renderer.domElement.width;
+            const origH = renderer.domElement.height;
+            const origPixelRatio = renderer.getPixelRatio();
+            
+            renderer.setSize(3840, 2160);
+            renderer.setPixelRatio(1);
+            composer.setSize(3840, 2160);
+
+            for (let i = 0; i < totalFrames; i++) {
+                // Update progress timing manually
+                // Since we are in a loop, we update X positions
+                // To ensure accurate timing, we calculate the distance moved per frame
+                const distPerFrame = origSpeed / (60 / fps); // Approximate, but we can just use the speed directly per frame
+                
+                // Update line positions
+                allLines.forEach(line => {
+                    line.position.x += origSpeed; // Using current speed
+                    if (line.position.x > settings.xMax) {
+                        line.position.x = settings.xMin - (Math.random() * 2);
+                    }
+                });
+
+                composer.render();
+
+                const blob = await new Promise(resolve => renderer.domElement.toBlob(resolve, 'image/png'));
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                const frameNum = String(i + 1).padStart(4, '0');
+                a.download = `frame_${frameNum}.png`;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                // Update status
+                statusDiv.textContent = `Exporting frame ${i + 1}/${totalFrames}...`;
+                
+                // Small delay to prevent browser from crashing and to allow download queue
+                await new Promise(r => setTimeout(r, 1000 / fps));
+            }
+
+            // Reset renderer
+            renderer.setSize(origW, origH);
+            renderer.setPixelRatio(origPixelRatio);
+            composer.setSize(origW, origH);
+            controls.enabled = origMouse;
+
+            statusDiv.textContent = `✅ Sequence exported! ${totalFrames} PNG files downloaded. Use FFmpeg to encode.`;
+            setTimeout(() => statusDiv.textContent = '', 5000);
+        });
+    </script>
+</body>
+</html>
