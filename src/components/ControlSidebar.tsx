@@ -5,11 +5,15 @@ import {
   EXPORT_RESOLUTIONS,
   type AllAnimationSettings,
   type AnimationId,
+  type CyberGridSettings,
   type ExportResolution,
   type KiriKananSettings,
   type LightfallSettings,
   type NeonTunnelSettings,
+  type OrbitalRingsSettings,
   type ThreePointSettings,
+  type WarpStarfieldSettings,
+  type WaveRibbonSettings,
 } from '../types/animations';
 
 interface ControlSidebarProps {
@@ -20,6 +24,10 @@ interface ControlSidebarProps {
   onUpdateThreePoint: (patch: Partial<ThreePointSettings>) => void;
   onUpdateNeonTunnel: (patch: Partial<NeonTunnelSettings>) => void;
   onUpdateKiriKanan: (patch: Partial<KiriKananSettings>) => void;
+  onUpdateWarpStarfield: (patch: Partial<WarpStarfieldSettings>) => void;
+  onUpdateWaveRibbon: (patch: Partial<WaveRibbonSettings>) => void;
+  onUpdateCyberGrid: (patch: Partial<CyberGridSettings>) => void;
+  onUpdateOrbitalRings: (patch: Partial<OrbitalRingsSettings>) => void;
   onResetCurrent: () => void;
   exportDuration: number;
   onChangeDuration: (val: number) => void;
@@ -180,6 +188,10 @@ export function ControlSidebar({
   onUpdateThreePoint,
   onUpdateNeonTunnel,
   onUpdateKiriKanan,
+  onUpdateWarpStarfield,
+  onUpdateWaveRibbon,
+  onUpdateCyberGrid,
+  onUpdateOrbitalRings,
   onResetCurrent,
   exportDuration,
   onChangeDuration,
@@ -414,6 +426,30 @@ export function ControlSidebar({
               onChange={onUpdateKiriKanan}
             />
           )}
+          {animationId === 'warp-starfield' && (
+            <WarpStarfieldControls
+              s={settings['warp-starfield']}
+              onChange={onUpdateWarpStarfield}
+            />
+          )}
+          {animationId === 'wave-ribbon' && (
+            <WaveRibbonControls
+              s={settings['wave-ribbon']}
+              onChange={onUpdateWaveRibbon}
+            />
+          )}
+          {animationId === 'cyber-grid' && (
+            <CyberGridControls
+              s={settings['cyber-grid']}
+              onChange={onUpdateCyberGrid}
+            />
+          )}
+          {animationId === 'orbital-rings' && (
+            <OrbitalRingsControls
+              s={settings['orbital-rings']}
+              onChange={onUpdateOrbitalRings}
+            />
+          )}
         </Section>
       </div>
     </aside>
@@ -497,6 +533,106 @@ function ThreePointControls({
       <SliderRow label="Garis / Lajur" value={s.countPerTrack} min={5} max={80} step={1} decimals={0} onChange={(countPerTrack) => onChange({ countPerTrack })} />
       <SliderRow label="Jarak Kiri" value={s.trackDistanceLeft} min={0.5} max={12.0} step={0.5} decimals={1} onChange={(trackDistanceLeft) => onChange({ trackDistanceLeft })} />
       <SliderRow label="Jarak Kanan" value={s.trackDistanceRight} min={0.5} max={12.0} step={0.5} decimals={1} onChange={(trackDistanceRight) => onChange({ trackDistanceRight })} />
+      <SliderRow label="Bloom Strength" value={s.bloomStrength} min={0} max={3.5} step={0.1} decimals={1} onChange={(bloomStrength) => onChange({ bloomStrength })} />
+      <SliderRow label="Bloom Radius" value={s.bloomRadius} min={0} max={1.0} step={0.05} onChange={(bloomRadius) => onChange({ bloomRadius })} />
+      <SliderRow label="Bloom Threshold" value={s.bloomThreshold} min={0} max={1.0} step={0.05} onChange={(bloomThreshold) => onChange({ bloomThreshold })} />
+    </>
+  );
+}
+
+function WarpStarfieldControls({
+  s,
+  onChange,
+}: {
+  s: WarpStarfieldSettings;
+  onChange: (patch: Partial<WarpStarfieldSettings>) => void;
+}) {
+  return (
+    <>
+      <ColorRow label="Warna Utama" value={s.colorPrimary} onChange={(colorPrimary) => onChange({ colorPrimary })} />
+      <ColorRow label="Warna Kedua" value={s.colorSecondary} onChange={(colorSecondary) => onChange({ colorSecondary })} />
+      <ColorRow label="Bg Color" value={s.bgColor} onChange={(bgColor) => onChange({ bgColor })} />
+      <SliderRow label="Jumlah Garis" value={s.lineCount} min={50} max={900} step={10} decimals={0} onChange={(lineCount) => onChange({ lineCount })} />
+      <SliderRow label="Speed" value={s.speed} min={0.1} max={4.0} step={0.1} decimals={1} onChange={(speed) => onChange({ speed })} />
+      <SliderRow label="Panjang Garis" value={s.streakLength} min={1.0} max={18.0} step={0.5} decimals={1} onChange={(streakLength) => onChange({ streakLength })} />
+      <SliderRow label="Radius Luar" value={s.spreadRadius} min={6} max={35} step={1} decimals={0} onChange={(spreadRadius) => onChange({ spreadRadius })} />
+      <SliderRow label="Radius Dalam" value={s.innerRadius} min={0.3} max={6.0} step={0.1} decimals={1} onChange={(innerRadius) => onChange({ innerRadius })} />
+      <SliderRow label="Bloom Strength" value={s.bloomStrength} min={0} max={3.5} step={0.1} decimals={1} onChange={(bloomStrength) => onChange({ bloomStrength })} />
+      <SliderRow label="Bloom Radius" value={s.bloomRadius} min={0} max={1.0} step={0.05} onChange={(bloomRadius) => onChange({ bloomRadius })} />
+      <SliderRow label="Bloom Threshold" value={s.bloomThreshold} min={0} max={1.0} step={0.05} onChange={(bloomThreshold) => onChange({ bloomThreshold })} />
+    </>
+  );
+}
+
+function WaveRibbonControls({
+  s,
+  onChange,
+}: {
+  s: WaveRibbonSettings;
+  onChange: (patch: Partial<WaveRibbonSettings>) => void;
+}) {
+  return (
+    <>
+      <ColorRow label="Warna Awal" value={s.colorStart} onChange={(colorStart) => onChange({ colorStart })} />
+      <ColorRow label="Warna Akhir" value={s.colorEnd} onChange={(colorEnd) => onChange({ colorEnd })} />
+      <ColorRow label="Bg Color" value={s.bgColor} onChange={(bgColor) => onChange({ bgColor })} />
+      <SliderRow label="Jumlah Garis" value={s.lineCount} min={6} max={60} step={1} decimals={0} onChange={(lineCount) => onChange({ lineCount })} />
+      <SliderRow label="Speed" value={s.speed} min={0.1} max={3.5} step={0.1} decimals={1} onChange={(speed) => onChange({ speed })} />
+      <SliderRow label="Amplitudo" value={s.amplitude} min={0.2} max={4.5} step={0.1} decimals={1} onChange={(amplitude) => onChange({ amplitude })} />
+      <SliderRow label="Frekuensi" value={s.frequency} min={0.1} max={1.2} step={0.05} onChange={(frequency) => onChange({ frequency })} />
+      <SliderRow label="Jarak Antar Garis" value={s.spacing} min={0.15} max={1.2} step={0.05} onChange={(spacing) => onChange({ spacing })} />
+      <SliderRow label="Pergeseran Fase" value={s.phaseShift} min={0.0} max={0.8} step={0.02} onChange={(phaseShift) => onChange({ phaseShift })} />
+      <ToggleRow label="Orbit Mouse" checked={s.mouseEnabled} onChange={(mouseEnabled) => onChange({ mouseEnabled })} />
+      <SliderRow label="Bloom Strength" value={s.bloomStrength} min={0} max={3.5} step={0.1} decimals={1} onChange={(bloomStrength) => onChange({ bloomStrength })} />
+      <SliderRow label="Bloom Radius" value={s.bloomRadius} min={0} max={1.0} step={0.05} onChange={(bloomRadius) => onChange({ bloomRadius })} />
+      <SliderRow label="Bloom Threshold" value={s.bloomThreshold} min={0} max={1.0} step={0.05} onChange={(bloomThreshold) => onChange({ bloomThreshold })} />
+    </>
+  );
+}
+
+function CyberGridControls({
+  s,
+  onChange,
+}: {
+  s: CyberGridSettings;
+  onChange: (patch: Partial<CyberGridSettings>) => void;
+}) {
+  return (
+    <>
+      <ColorRow label="Warna Grid" value={s.colorGrid} onChange={(colorGrid) => onChange({ colorGrid })} />
+      <ColorRow label="Warna Aksen" value={s.colorAccent} onChange={(colorAccent) => onChange({ colorAccent })} />
+      <ColorRow label="Bg Color" value={s.bgColor} onChange={(bgColor) => onChange({ bgColor })} />
+      <SliderRow label="Speed" value={s.speed} min={1} max={35} step={1} decimals={0} onChange={(speed) => onChange({ speed })} />
+      <SliderRow label="Kepadatan Grid" value={s.divisions} min={12} max={48} step={2} decimals={0} onChange={(divisions) => onChange({ divisions })} />
+      <SliderRow label="Tinggi Gelombang" value={s.waveHeight} min={0.0} max={8.0} step={0.2} decimals={1} onChange={(waveHeight) => onChange({ waveHeight })} />
+      <SliderRow label="Lebar Jalur" value={s.valleyWidth} min={1.0} max={14.0} step={0.5} decimals={1} onChange={(valleyWidth) => onChange({ valleyWidth })} />
+      <SliderRow label="Lebar Grid" value={s.gridWidth} min={25} max={90} step={5} decimals={0} onChange={(gridWidth) => onChange({ gridWidth })} />
+      <SliderRow label="Bloom Strength" value={s.bloomStrength} min={0} max={3.5} step={0.1} decimals={1} onChange={(bloomStrength) => onChange({ bloomStrength })} />
+      <SliderRow label="Bloom Radius" value={s.bloomRadius} min={0} max={1.0} step={0.05} onChange={(bloomRadius) => onChange({ bloomRadius })} />
+      <SliderRow label="Bloom Threshold" value={s.bloomThreshold} min={0} max={1.0} step={0.05} onChange={(bloomThreshold) => onChange({ bloomThreshold })} />
+    </>
+  );
+}
+
+function OrbitalRingsControls({
+  s,
+  onChange,
+}: {
+  s: OrbitalRingsSettings;
+  onChange: (patch: Partial<OrbitalRingsSettings>) => void;
+}) {
+  return (
+    <>
+      <ColorRow label="Warna Dalam" value={s.colorInner} onChange={(colorInner) => onChange({ colorInner })} />
+      <ColorRow label="Warna Luar" value={s.colorOuter} onChange={(colorOuter) => onChange({ colorOuter })} />
+      <ColorRow label="Bg Color" value={s.bgColor} onChange={(bgColor) => onChange({ bgColor })} />
+      <SliderRow label="Jumlah Cincin" value={s.ringCount} min={4} max={32} step={1} decimals={0} onChange={(ringCount) => onChange({ ringCount })} />
+      <SliderRow label="Speed" value={s.speed} min={0.1} max={2.5} step={0.05} onChange={(speed) => onChange({ speed })} />
+      <SliderRow label="Radius Min" value={s.minRadius} min={0.5} max={4.0} step={0.1} decimals={1} onChange={(minRadius) => onChange({ minRadius })} />
+      <SliderRow label="Radius Max" value={s.maxRadius} min={3.0} max={10.0} step={0.2} decimals={1} onChange={(maxRadius) => onChange({ maxRadius })} />
+      <SliderRow label="Kemiringan 3D" value={s.tiltSpread} min={0.0} max={1.5} step={0.05} onChange={(tiltSpread) => onChange({ tiltSpread })} />
+      <SliderRow label="Panjang Busur" value={s.arcCoverage} min={0.25} max={0.98} step={0.03} onChange={(arcCoverage) => onChange({ arcCoverage })} />
+      <ToggleRow label="Orbit Mouse" checked={s.mouseEnabled} onChange={(mouseEnabled) => onChange({ mouseEnabled })} />
       <SliderRow label="Bloom Strength" value={s.bloomStrength} min={0} max={3.5} step={0.1} decimals={1} onChange={(bloomStrength) => onChange({ bloomStrength })} />
       <SliderRow label="Bloom Radius" value={s.bloomRadius} min={0} max={1.0} step={0.05} onChange={(bloomRadius) => onChange({ bloomRadius })} />
       <SliderRow label="Bloom Threshold" value={s.bloomThreshold} min={0} max={1.0} step={0.05} onChange={(bloomThreshold) => onChange({ bloomThreshold })} />

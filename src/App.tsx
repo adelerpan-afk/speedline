@@ -24,6 +24,10 @@ export function App() {
       ...DEFAULT_SETTINGS['kiri-kanan'],
       palette: [...DEFAULT_SETTINGS['kiri-kanan'].palette],
     },
+    'warp-starfield': { ...DEFAULT_SETTINGS['warp-starfield'] },
+    'wave-ribbon': { ...DEFAULT_SETTINGS['wave-ribbon'] },
+    'cyber-grid': { ...DEFAULT_SETTINGS['cyber-grid'] },
+    'orbital-rings': { ...DEFAULT_SETTINGS['orbital-rings'] },
   }));
 
   const [paused, setPaused] = useState(false);
@@ -191,6 +195,30 @@ export function App() {
               setSettings((prev) => ({
                 ...prev,
                 'kiri-kanan': { ...prev['kiri-kanan'], ...patch },
+              }))
+            }
+            onUpdateWarpStarfield={(patch) =>
+              setSettings((prev) => ({
+                ...prev,
+                'warp-starfield': { ...prev['warp-starfield'], ...patch },
+              }))
+            }
+            onUpdateWaveRibbon={(patch) =>
+              setSettings((prev) => ({
+                ...prev,
+                'wave-ribbon': { ...prev['wave-ribbon'], ...patch },
+              }))
+            }
+            onUpdateCyberGrid={(patch) =>
+              setSettings((prev) => ({
+                ...prev,
+                'cyber-grid': { ...prev['cyber-grid'], ...patch },
+              }))
+            }
+            onUpdateOrbitalRings={(patch) =>
+              setSettings((prev) => ({
+                ...prev,
+                'orbital-rings': { ...prev['orbital-rings'], ...patch },
               }))
             }
             onResetCurrent={handleResetCurrent}

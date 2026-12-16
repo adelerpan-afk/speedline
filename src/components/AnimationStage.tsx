@@ -1,8 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { createCyberGridEngine } from '../engines/cyberGridEngine';
 import { createKiriKananEngine } from '../engines/kiriKananEngine';
 import { createLightfallEngine } from '../engines/lightfallEngine';
 import { createNeonTunnelEngine } from '../engines/neonTunnelEngine';
+import { createOrbitalRingsEngine } from '../engines/orbitalRingsEngine';
 import { createThreePointEngine } from '../engines/threePointEngine';
+import { createWarpStarfieldEngine } from '../engines/warpStarfieldEngine';
+import { createWaveRibbonEngine } from '../engines/waveRibbonEngine';
 import type { SceneController } from '../engines/types';
 import type { AllAnimationSettings, AnimationId } from '../types/animations';
 import { exportCanvasToMp4 } from '../utils/mp4Exporter';
@@ -69,6 +73,34 @@ export const AnimationStage = forwardRef<AnimationStageHandle, AnimationStagePro
           controller = createKiriKananEngine(
             container,
             settingsRef.current['kiri-kanan'],
+            setContextLost
+          ) as SceneController<unknown>;
+          break;
+        case 'warp-starfield':
+          controller = createWarpStarfieldEngine(
+            container,
+            settingsRef.current['warp-starfield'],
+            setContextLost
+          ) as SceneController<unknown>;
+          break;
+        case 'wave-ribbon':
+          controller = createWaveRibbonEngine(
+            container,
+            settingsRef.current['wave-ribbon'],
+            setContextLost
+          ) as SceneController<unknown>;
+          break;
+        case 'cyber-grid':
+          controller = createCyberGridEngine(
+            container,
+            settingsRef.current['cyber-grid'],
+            setContextLost
+          ) as SceneController<unknown>;
+          break;
+        case 'orbital-rings':
+          controller = createOrbitalRingsEngine(
+            container,
+            settingsRef.current['orbital-rings'],
             setContextLost
           ) as SceneController<unknown>;
           break;
