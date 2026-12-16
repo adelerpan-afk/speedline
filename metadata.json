@@ -1,0 +1,5 @@
+{
+  "name": "Speedline",
+  "description": "Collection of WebGL and Three.js speedline and light tunnel visualizations.",
+  "requestFramePermissions": []
+}
